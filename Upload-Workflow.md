@@ -23,7 +23,9 @@ This page describes how artifacts flow through the ph-scuba upload pipeline.
 The caller provides:
 - A `DVRCoordinate` (group ID, artifact ID, version, optional classifier)
 - The content to upload (as `IReadableResource` or byte array)
-- The file extension is extracted from the resource path (e.g., `.xsd`, `.ves`, `.sch`)
+- The file extension is extracted from the resource path (e.g., `.xsd`, `.ves`, `.sch`); a resource without a file extension is refused
+- File extensions are matched case-insensitively (`Schema.XSD` is checked like `schema.xsd`)
+- The payload is read once, so that the checked content is exactly the uploaded content
 
 ### 2. Validate Content (Pre-Upload)
 
@@ -33,10 +35,10 @@ The core module (`ph-scuba-core`) loads all `IUploadContentValidatorSPI` impleme
 
 | Extension | Validator | Module | What it checks |
 |-----------|-----------|--------|----------------|
-| `.xsd` | `XsdContentValidator` | ph-scuba-core | XML well-formedness, root element `schema` in W3C XSD namespace |
-| `.sch` | `SchContentValidator` | ph-scuba-core | XML well-formedness |
-| `.xslt` | `XsltContentValidator` | ph-scuba-core | XML well-formedness, root element `stylesheet` in XSL Transform namespace |
-| `.zip` | `ZipContentValidator` | ph-scuba-core | ZIP entry integrity + recursive content validation of entries |
+| `.xsd` | `XsdContentValidator` | ph-scuba-core | XML well-formedness, root element `schema` in W3C XSD namespace; a DOCTYPE with an internal subset is allowed like in phive, nothing external is loaded |
+| `.sch` | `SchContentValidator` | ph-scuba-core | XML well-formedness, valid Schematron structure (e.g. patterns present, `test` attribute of asserts). `sch:include` is not resolved: the included files are not checked (warning) and the patterns may all come from them |
+| `.xslt`, `.xsl` | `XsltContentValidator` | ph-scuba-core | XML well-formedness, root element `stylesheet` or `transform` in XSL Transform namespace |
+| `.zip` | `ZipContentValidator` | ph-scuba-core | ZIP header, ZIP entry integrity + recursive content validation of entries, limits for nesting depth (10), entry count (100,000) and total uncompressed size (1 GiB), changeable with `ZipContentValidator.setSettings` |
 | `.ves` | `VesContentValidator` | ph-scuba-phive | JAXB unmarshalling, SPDX license validation, requirement resolution, XSD catalog checks |
 | `.status` | `VesStatusContentValidator` | ph-scuba-phive | JAXB unmarshalling, deprecation consistency, replacement VESID existence |
 
@@ -47,8 +49,8 @@ If no validator is registered for a file extension, the upload is rejected with 
 Validation is handled by `UploadContentValidator` (implements `IUploadContentValidatorRegistry`), which is a standalone, reusable component separate from `ScubaUploader`. It supports nested context paths for hierarchical error reporting:
 
 - Top-level: errors appear as-is (e.g., `"The root element name for XSD must be 'schema'"`)
-- Inside a ZIP: errors are prefixed with the entry path (e.g., `"archive.zip/schemas/my-schema.xsd: The root element name for XSD must be 'schema'"`)
-- Nesting is fully flexible - a ZIP inside a ZIP produces multi-level prefixes
+- Inside a ZIP: errors are prefixed with the entry path (e.g., `"zip:schemas/my-schema.xsd: The root element name for XSD must be 'schema'"`)
+- A ZIP inside a ZIP is walked as well, with the paths separated by `/` (e.g., `"zip:inner.zip/schemas/my-schema.xsd: ..."`), up to the configured nesting depth
 
 Validators that need recursive dispatch (like `ZipContentValidator`) receive the `IUploadContentValidatorRegistry` via the `initContentValidatorRegistry()` SPI callback and use it to validate nested entries.
 
@@ -102,8 +104,11 @@ Uploads can fail at multiple stages:
 
 | Stage | Error | Exception |
 |-------|-------|-----------|
-| Resolve | Resource not found | `IllegalArgumentException` |
-| Validate | No SPI validator for extension | `IllegalArgumentException` (or allowed via settings) |
-| Validate | Content invalid for extension | `IllegalStateException`, errors logged |
+| Resolve | Resource not found or without file extension | `IllegalArgumentException` |
+| Resolve | Resource cannot be read | `IOException` |
+| Validate | No SPI validator for extension | `ScubaException` (or allowed via settings) |
+| Validate | Content invalid for extension | `ScubaException`, errors logged |
 | Write | Duplicate key | `RepoKeyAlreadyInUseException` (`ScubaException`) |
-| Write | Storage failure | `IllegalStateException` |
+| Write | Storage failure | `IOException` |
+
+`deleteResource` throws an `IOException` if deleting fails. Note that ph-diver removes the version from the ToC of the group and artifact on every delete, even if other files of the same version (with a different file extension) remain.

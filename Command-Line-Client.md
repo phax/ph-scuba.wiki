@@ -54,22 +54,29 @@ Hash values are always verified when the repository is read.
 
 | Command | Purpose |
 |---------|---------|
-| `upload COORDINATE FILE` | Check a file based on its file extension and upload it to `groupID:artifactID:version[:classifier]`. |
+| `upload COORDINATE FILE` | Check a file based on its file extension and upload it to `groupID:artifactID:version[:classifier]`. The file must have a file extension. |
 | `validate FILE...` | Check files like an upload does, without uploading them. The repository is optional and only needed to resolve references (VES, ZIP). |
 | `exists COORDINATE EXTENSION` | Check if an artefact exists. |
+| `versions GROUP:ARTIFACT` | Print the coordinates of all versions of an artefact from the ToC of the repository, one per line in ascending order. Works for any artefact, not only VES. |
 | `ves add FILE` | Check a VES file and upload it. The coordinate is taken from the file. |
 | `ves add-status FILE` | Check a VES status file and upload it. The coordinate is taken from the file. To change an existing status use `ves deprecate` or `ves validity`. |
-| `ves deprecate VESID --author NAME [--reason TEXT] [--replacement VESID]` | Mark an existing VES as deprecated. The replacement must exist in the repository. |
-| `ves validity VESID --author NAME [--from DATETIME] [--to DATETIME]` | Set the validity dates of an existing VES. |
+| `ves deprecate VESID --author NAME [--reason TEXT] [--replacement VESID]` | Mark an existing VES as deprecated. The VES and the replacement must exist in the repository. |
+| `ves validity VESID --author NAME [--from DATETIME] [--to DATETIME]` | Set the validity dates of an existing VES. If only one date is given, the other one is taken from the existing status, and the resulting "from" must not be after the resulting "to". |
+| `generate-completion` | Print a bash/zsh completion script, e.g. `source <(java -jar ph-scuba-cli.jar generate-completion)`. |
 | `ves latest GROUP:ARTIFACT` | Print the VESID of the latest version (including snapshots). |
 | `ves latest-release GROUP:ARTIFACT` | Print the VESID of the latest release version (excluding snapshots). |
 | `ves latest-active GROUP:ARTIFACT [--at DATETIME]` | Print the VESID of the latest version that is active according to its status at the given time (default: now). |
 
-All commands support `-v`, `-q` (only warnings and errors) and `-h`.
+All commands support `-v`, `-q` (only warnings and errors) and `-h`. Put them after the command name, e.g. `ves latest -q ...` - the root command and `ves` itself only know `-h` and `-V`.
+
+`upload`, `ves add` and `ves add-status` support `--dry-run`: all checks are performed - the hash value, the content check and the conflict check against the repository - but nothing is written. The exit code is the same as for a real upload.
+
+Each command first prints a headline with the product name and version (e.g. `ph-scuba 1.2.0`) like an info message, i.e. not with `-q`. The `ves latest*` commands print it on the error output. The help output (`--help`, `help <command>`) also starts with this headline.
 
 With `-v` (`--verbose`) the client also prints the info messages of the libraries on the error output - e.g. which content check runs, which items are written to the repository and when the ToC is updated - as well as the stack trace of a technical error. Without it, only warnings and errors of the libraries are shown. An explicit `-Dorg.slf4j.simpleLogger.defaultLogLevel=...` (e.g. `debug`) on the `java` command line takes precedence.
+The HTTP headers and wire data of Apache HttpClient are never logged, not even with `debug`, because they contain the credentials of HTTP repositories (the `Authorization` header). Do not lower the level of the loggers `org.apache.hc.client5.http.headers` and `org.apache.hc.client5.http.wire` in a CI pipeline, because the log would then contain the password.
 
-The `ves latest*` commands print only the resolved VESID on the standard output, so that it can be used in scripts.
+The `ves latest*` and `versions` commands print only the resolved VESID or the coordinates on the standard output, so that it can be used in scripts.
 They use `VESLoaderPseudoVersionResolver` from phive, which needs the per-artefact ToC of the repository.
 "Active" means "within the validity period of the status"; a deprecated VES is currently still considered active (see [phive#36](https://github.com/phax/phive/issues/36)).
 
@@ -113,11 +120,13 @@ Check the schema, then upload it with the hash value that was reviewed:
 
 ```zsh
 $ scuba validate --config repoconfig.xml --repo local schema.xsd
+ph-scuba 1.2.0
 The file 'schema.xsd' is valid
 
 $ scuba upload --config repoconfig.xml --repo local \
     --expected-sha256 ba8fd1ad1197482064cd42ce3fa27bb44974edfc7e47aa0fb226245b3b5220d2 \
     com.example:schema:1.0.0 schema.xsd
+ph-scuba 1.2.0
 The SHA-256 hash value of 'schema.xsd' matches the expected value ba8fd1ad1197482064cd42ce3fa27bb44974edfc7e47aa0fb226245b3b5220d2
 Uploaded 'schema.xsd' as 'com.example:schema:1' with file extension '.xsd' to repository 'local'
 ```
@@ -128,10 +137,12 @@ Upload the VES that uses the schema - the coordinate is taken from the file - an
 
 ```zsh
 $ scuba ves add --config repoconfig.xml --repo local my-ves-1.0.0.ves
+ph-scuba 1.2.0
 The SHA-256 hash value of 'my-ves-1.0.0.ves' is 58db90eafae4555b10cb53d283a94806a18f8cfc2c69edcbd0e145e67e4211ce
 Uploaded 'my-ves-1.0.0.ves' as VES 'com.example:my-ves:1' to repository 'local'
 
 $ scuba ves latest-release --config repoconfig.xml --repo local com.example:my-ves
+ph-scuba 1.2.0
 com.example:my-ves:1
 ```
 
@@ -140,12 +151,15 @@ Make the VES valid only from 2027 on, and check which version is active now and 
 ```zsh
 $ scuba ves validity --config repoconfig.xml --repo local --author "Jane Doe" \
     --from 2027-01-01T00:00:00Z com.example:my-ves:1.0.0
+ph-scuba 1.2.0
 The VES 'com.example:my-ves:1' was updated with the provided validity dates
 
 $ scuba ves latest-active --config repoconfig.xml --repo local com.example:my-ves
+ph-scuba 1.2.0
 [error] No version of 'com.example:my-ves' matches 'latest-active'
 
 $ scuba ves latest-active --config repoconfig.xml --repo local --at 2027-06-01T00:00:00Z com.example:my-ves
+ph-scuba 1.2.0
 com.example:my-ves:1
 ```
 
@@ -153,6 +167,7 @@ A second upload of the same coordinate is refused with exit code 4:
 
 ```zsh
 $ scuba upload --config repoconfig.xml --repo local com.example:schema:1.0.0 schema.xsd
+ph-scuba 1.2.0
 The SHA-256 hash value of 'schema.xsd' is ba8fd1ad1197482064cd42ce3fa27bb44974edfc7e47aa0fb226245b3b5220d2
 [error] The artefact 'com.example:schema:1' with file extension '.xsd' already exists in the repository - use --overwrite to replace it
 ```
@@ -184,6 +199,7 @@ With the Docker alias, the variable must also be passed into the container (`-e 
 
 ```zsh
 $ scuba exists --config repoconfig.xml --repo central com.example:schema:1.0.0 xsd
+ph-scuba 1.2.0
 [error] in [central] The configuration key 'diver.repo.password' referenced by the property 'password-key' of repository 'central' has no value
 [error] IllegalStateException: Failed to create the repository 'central' - see the messages above
 ```
@@ -202,7 +218,7 @@ $ scuba exists --config repoconfig.xml --repo central com.example:schema:1.0.0 x
 | Secure transport | Remote repositories require `https://` unless `allow-insecure` is set; secrets come from ph-config (system properties, environment variables, properties files) or the AWS credential chain, never from the repository configuration file. |
 
 A status whose hash value does not match its content is reported as a warning when it is modified.
-`PhiveUploader.setFailOnStatusHashMismatch (true)` turns this into an error; the command line client does not enable it yet.
+`PhiveUploader.setFailOnStatusHashMismatch (true)` turns this into an error, and then also refuses a status whose hash value cannot be verified (e.g. because the `.sha256` file is missing); the command line client does not enable it yet.
 
 ## Exit Codes
 
@@ -223,6 +239,7 @@ docker run --rm -v "$PWD:/data" phelger/scuba upload --basedir repo com.example:
 ```
 
 The container runs as `root` by default, so files written to the mounted volume are owned by `root`; use `--user "$(id -u):$(id -g)"` to keep the ownership of the host user.
+With `--user` there is no home directory in the container, so the AWS SDK cannot find `~/.aws`. To use an AWS `profile`, mount the files and point the SDK to them, e.g. `-v "$HOME/.aws:/aws:ro" -e AWS_CONFIG_FILE=/aws/config -e AWS_SHARED_CREDENTIALS_FILE=/aws/credentials`.
 
 ### Shell alias `scuba`
 

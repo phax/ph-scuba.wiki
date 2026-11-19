@@ -100,10 +100,10 @@ The core module provides the **main business logic** and default implementation 
 - Duplicate detection (reject if key already exists, throws `ScubaException`)
 
 **Built-in content validators** (registered via SPI from this module):
-- `.xsd` - XML Schema: XML well-formedness + root element `schema` in `http://www.w3.org/2001/XMLSchema` namespace
-- `.sch` - Schematron: XML well-formedness check
-- `.xslt` - XSLT: XML well-formedness + root element `stylesheet` in `http://www.w3.org/1999/XSL/Transform` namespace
-- `.zip` - ZIP: entry integrity verification + **recursive content validation** of entries via `IUploadContentValidatorRegistry`
+- `.xsd` - XML Schema: XML well-formedness + root element `schema` in `http://www.w3.org/2001/XMLSchema` namespace; like phive, a DOCTYPE with an internal subset is allowed (e.g. the xmldsig XSD of UBL 2.1), but external DTDs and external entities are never loaded
+- `.sch` - Schematron: XML well-formedness and Schematron structure check; `sch:include` is not resolved, so included files are not checked
+- `.xslt`, `.xsl` - XSLT: XML well-formedness + root element `stylesheet` or `transform` in `http://www.w3.org/1999/XSL/Transform` namespace
+- `.zip` - ZIP: ZIP header check, entry integrity verification + **recursive content validation** of entries via `IUploadContentValidatorRegistry`; the archive is walked with `ZipWalker` from ph-commons (`com.helger.io.zip`), which handles nested ZIP archives itself and applies the limits of `ZipWalkerSettings` for the nesting depth, the number of entries and the total uncompressed size (changeable with `ZipContentValidator.setSettings`)
 
 These are the generic validators from `CentralUploadValidator` that have **no phive dependency**.
 
@@ -138,8 +138,9 @@ This module exists as a separate submodule because the VES and VESStatus validat
 - `setVESDeprecated(DVRCoordinate, reason, replacement)` - read/update/write status
 - `setVESValidityDate(DVRCoordinate, validFrom, validTo)` - read/update/write status
 - The modified status of `setVESDeprecated` / `setVESValidityDate` is checked by the `.status` content validator before it is written; failures throw an `IllegalStateException`
+- `setVESDeprecated` / `setVESValidityDate` require the VES to exist in the repository, so that no status (and no ToC entry) is written for a missing VES
 - `setAuthor(String)` - the author recorded in the status history (default `ph-scuba-phive`)
-- `setFailOnStatusHashMismatch(boolean)` - refuse to modify a status whose hash value does not match (default: only warn)
+- `setFailOnStatusHashMismatch(boolean)` - refuse to modify a status whose hash value does not match or cannot be verified (default: only warn on a mismatch)
 - UNIX newline normalization via `_getUnifiedMarshaller()` pattern
 
 **Dependencies:**
@@ -172,7 +173,7 @@ It is an application, not a library, so it is not part of `ph-scuba-bom`.
 ph-diver-api ◄──── ph-scuba-api (defines IUploadContentValidatorSPI)
                         ▲
                         │
-ph-diver-repo ◄─── ph-scuba-core (core: loads SPI, built-in .xsd/.sch/.xslt/.zip validators)
+ph-diver-repo ◄─── ph-scuba-core (core: loads SPI, built-in .xsd/.sch/.xslt/.xsl/.zip validators)
 ph-xml ◄───────┘        ▲
                         │
                   ph-scuba-phive ◄──── ph-scuba-cli ───► ph-diver-repo-config
