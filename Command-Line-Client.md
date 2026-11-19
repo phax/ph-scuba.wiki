@@ -75,6 +75,119 @@ They use `VESLoaderPseudoVersionResolver` from phive, which needs the per-artefa
 
 Date and time values use the ISO 8601 format with offset, e.g. `2026-01-01T00:00:00Z`.
 
+## Example with a Configuration File
+
+This example keeps a local repository and a remote HTTP repository in one configuration file and runs all commands from the directory that contains it:
+
+```
+work/
+├── repoconfig.xml
+├── repo/              (the local repository - must exist)
+├── schema.xsd
+└── my-ves-1.0.0.ves   (a VES that uses com.example:schema:1.0.0)
+```
+
+`repoconfig.xml`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<repositories xmlns="urn:fdc:com:helger:diver:repoconfig:v1.0">
+  <!-- Local repository; the base directory is relative to this file -->
+  <repository id="local" type="localfs" writable="true" toptoc="diver-xml">
+    <property name="basedir">repo</property>
+  </repository>
+
+  <!-- Remote repository; the password is resolved via the key "diver.repo.password",
+       e.g. from the environment variable DIVER_REPO_PASSWORD -->
+  <repository id="central" type="http" writable="true">
+    <property name="url">https://repo.example.org/diver/</property>
+    <property name="username">uploader</property>
+    <property name="password-key">diver.repo.password</property>
+  </repository>
+</repositories>
+```
+
+The commands below use the [Docker alias](#shell-alias-scuba) `scuba`; with the JAR, replace `scuba` by `java -jar ph-scuba-cli-<version>-shaded.jar`.
+
+Check the schema, then upload it with the hash value that was reviewed:
+
+```zsh
+$ scuba validate --config repoconfig.xml --repo local schema.xsd
+The file 'schema.xsd' is valid
+
+$ scuba upload --config repoconfig.xml --repo local \
+    --expected-sha256 ba8fd1ad1197482064cd42ce3fa27bb44974edfc7e47aa0fb226245b3b5220d2 \
+    com.example:schema:1.0.0 schema.xsd
+The SHA-256 hash value of 'schema.xsd' matches the expected value ba8fd1ad1197482064cd42ce3fa27bb44974edfc7e47aa0fb226245b3b5220d2
+Uploaded 'schema.xsd' as 'com.example:schema:1' with file extension '.xsd' to repository 'local'
+```
+
+ph-diver normalises versions, so `1.0.0` is shown and stored as `1`. Both forms refer to the same artefact.
+
+Upload the VES that uses the schema - the coordinate is taken from the file - and query its latest release:
+
+```zsh
+$ scuba ves add --config repoconfig.xml --repo local my-ves-1.0.0.ves
+The SHA-256 hash value of 'my-ves-1.0.0.ves' is 58db90eafae4555b10cb53d283a94806a18f8cfc2c69edcbd0e145e67e4211ce
+Uploaded 'my-ves-1.0.0.ves' as VES 'com.example:my-ves:1' to repository 'local'
+
+$ scuba ves latest-release --config repoconfig.xml --repo local com.example:my-ves
+com.example:my-ves:1
+```
+
+Make the VES valid only from 2027 on, and check which version is active now and in 2027:
+
+```zsh
+$ scuba ves validity --config repoconfig.xml --repo local --author "Jane Doe" \
+    --from 2027-01-01T00:00:00Z com.example:my-ves:1.0.0
+The VES 'com.example:my-ves:1' was updated with the provided validity dates
+
+$ scuba ves latest-active --config repoconfig.xml --repo local com.example:my-ves
+[error] No version of 'com.example:my-ves' matches 'latest-active'
+
+$ scuba ves latest-active --config repoconfig.xml --repo local --at 2027-06-01T00:00:00Z com.example:my-ves
+com.example:my-ves:1
+```
+
+A second upload of the same coordinate is refused with exit code 4:
+
+```zsh
+$ scuba upload --config repoconfig.xml --repo local com.example:schema:1.0.0 schema.xsd
+The SHA-256 hash value of 'schema.xsd' is ba8fd1ad1197482064cd42ce3fa27bb44974edfc7e47aa0fb226245b3b5220d2
+[error] The artefact 'com.example:schema:1' with file extension '.xsd' already exists in the repository - use --overwrite to replace it
+```
+
+The local repository then contains:
+
+```
+repo/
+├── toptoc-diver.xml (+ .sha256)
+└── com/example/
+    ├── schema/
+    │   ├── toc-diver.xml (+ .sha256)
+    │   └── 1/schema-1.xsd (+ .sha256)
+    └── my-ves/
+        ├── toc-diver.xml (+ .sha256)
+        └── 1/
+            ├── my-ves-1.ves (+ .sha256)
+            └── my-ves-1.status (+ .sha256)
+```
+
+To use the remote repository, provide the password and select `central` - the commands are the same:
+
+```zsh
+$ export DIVER_REPO_PASSWORD='...'
+$ scuba upload --config repoconfig.xml --repo central com.example:schema:1.0.0 schema.xsd
+```
+
+With the Docker alias, the variable must also be passed into the container (`-e DIVER_REPO_PASSWORD`, see below). Without a value, the repository is not created:
+
+```zsh
+$ scuba exists --config repoconfig.xml --repo central com.example:schema:1.0.0 xsd
+[error] in [central] The configuration key 'diver.repo.password' referenced by the property 'password-key' of repository 'central' has no value
+[error] IllegalStateException: Failed to create the repository 'central' - see the messages above
+```
+
 ## Trust Measures
 
 | Measure | How |
