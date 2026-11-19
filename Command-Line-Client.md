@@ -114,9 +114,11 @@ The container runs as `root` by default, so files written to the mounted volume 
 To call the Docker image like a locally installed command, add an alias to your `~/.zshrc`:
 
 ```zsh
-# ph-scuba command line client via Docker
+# ph-scuba command line client via Docker (replace 1.2.0 with the version you want)
 alias scuba='docker run --rm -v "$PWD:/data" --user "$(id -u):$(id -g)" phelger/scuba:1.2.0'
 ```
+
+You may consider adding `export DOCKER_CLI_HINTS=false` to disable hints on the commandline after the commands.
 
 Load it into the current shell with `source ~/.zshrc` (new shells pick it up automatically) and use it like the JAR:
 
@@ -139,3 +141,5 @@ Notes:
   For `aws-s3` repositories pass the AWS variables the same way, e.g. `-e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN -e AWS_REGION`. Avoid `-e NAME=value` in the alias, because that writes the secret into `~/.zshrc`.
 
 The image is built and pushed for `linux/amd64` and `linux/arm64` with `docker/build-all.sh` after `mvn clean install` of the released version.
+
+To test a SNAPSHOT version, run `docker/build-all.sh --snapshot` after `mvn clean install`. It builds the image for the local platform only and loads it into the local Docker with the tag of the SNAPSHOT version, e.g. `phelger/scuba:1.2.0-SNAPSHOT`. Nothing is pushed and the `latest` tag is not touched. Use that tag in the alias to test it.
