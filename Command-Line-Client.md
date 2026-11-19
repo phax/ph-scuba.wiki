@@ -263,6 +263,13 @@ scuba ves latest-release --config repoconfig.xml --repo central com.example:my-v
 Notes:
 * Use single quotes in the alias definition. Then `$PWD`, `$(id -u)` and `$(id -g)` are evaluated each time the alias is used, not once when `~/.zshrc` is read - so the current directory is mounted, wherever you are.
 * Only the current directory is visible in the container (as `/data`). All paths on the command line, including `--basedir`, `--config` and the `basedir` values inside the repository configuration, must be relative paths below the current directory. Absolute host paths do not exist in the container.
+* Optionally, mount the current directory under its own path instead of `/data`. Then absolute host paths below the current directory work as well (e.g. a path pasted from the file manager), and relative paths still work:
+
+  ```zsh
+  alias scuba='docker run --rm -v "$PWD:$PWD" -w "$PWD" --user "$(id -u):$(id -g)" phelger/scuba:1.2.0'
+  ```
+
+  Paths outside the current directory are still not visible. A call with such a path fails with "The file '...' does not exist" (exit code 2).
 * Pin the image version (`phelger/scuba:1.2.0`) instead of using `latest`, so that an upload always runs with the client version you checked. Update the alias deliberately when a new version is released.
 * Secrets for remote repositories are not available in the container by default. Pass the environment variables through with `-e NAME` (without a value, Docker takes the value from your shell), e.g. for an HTTP repository with `password-key` set to `diver.repo.password`:
 
