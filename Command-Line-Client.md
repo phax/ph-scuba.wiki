@@ -65,7 +65,9 @@ Hash values are always verified when the repository is read.
 | `ves latest-release GROUP:ARTIFACT` | Print the VESID of the latest release version (excluding snapshots). |
 | `ves latest-active GROUP:ARTIFACT [--at DATETIME]` | Print the VESID of the latest version that is active according to its status at the given time (default: now). |
 
-All commands support `-v` (verbose, including stack traces), `-q` (only warnings and errors) and `-h`.
+All commands support `-v`, `-q` (only warnings and errors) and `-h`.
+
+With `-v` (`--verbose`) the client also prints the info messages of the libraries on the error output - e.g. which content check runs, which items are written to the repository and when the ToC is updated - as well as the stack trace of a technical error. Without it, only warnings and errors of the libraries are shown. An explicit `-Dorg.slf4j.simpleLogger.defaultLogLevel=...` (e.g. `debug`) on the `java` command line takes precedence.
 
 The `ves latest*` commands print only the resolved VESID on the standard output, so that it can be used in scripts.
 They use `VESLoaderPseudoVersionResolver` from phive, which needs the per-artefact ToC of the repository.
