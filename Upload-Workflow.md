@@ -91,6 +91,13 @@ After content validation passes, the core checks whether a resource with the sam
 3. Record history item with timestamp and author
 4. Write updated VESStatus back
 
+### Revert a deprecation
+
+1. Read the existing VESStatus from the repository; without a status or if not deprecated, nothing is changed
+2. Clear the deprecated flag, the reason and the replacement VESID
+3. Record history item with timestamp and author
+4. Write updated VESStatus back
+
 ## Newline Normalization
 
 XML content is normalized to UNIX newlines (`\n`) before upload.

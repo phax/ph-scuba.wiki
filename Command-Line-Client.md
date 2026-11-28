@@ -59,8 +59,9 @@ Hash values are always verified when the repository is read.
 | `exists COORDINATE EXTENSION` | Check if an artefact exists. |
 | `versions GROUP:ARTIFACT` | Print the coordinates of all versions of an artefact from the ToC of the repository, one per line in ascending order. Works for any artefact, not only VES. |
 | `ves add FILE` | Check a VES file and upload it. The coordinate is taken from the file. |
-| `ves add-status FILE` | Check a VES status file and upload it. The coordinate is taken from the file. To change an existing status use `ves deprecate` or `ves validity`. |
+| `ves add-status FILE` | Check a VES status file and upload it. The coordinate is taken from the file. To change an existing status use `ves deprecate`, `ves undeprecate` or `ves validity`. |
 | `ves deprecate VESID --author NAME [--reason TEXT] [--replacement VESID]` | Mark an existing VES as deprecated. The VES and the replacement must exist in the repository. |
+| `ves undeprecate VESID --author NAME` | Revert the deprecation of an existing VES. The deprecation reason and the replacement are removed. |
 | `ves validity VESID --author NAME [--from DATETIME] [--to DATETIME]` | Set the validity dates of an existing VES. If only one date is given, the other one is taken from the existing status, and the resulting "from" must not be after the resulting "to". |
 | `generate-completion` | Print a bash/zsh completion script, e.g. `source <(java -jar ph-scuba-cli.jar generate-completion)`. |
 | `ves latest GROUP:ARTIFACT` | Print the VESID of the latest version (including snapshots). |
@@ -212,7 +213,7 @@ ph-scuba 1.2.0
 | No silent overwrite | An existing artefact is only replaced with `--overwrite`. |
 | Pinned input | `--expected-sha256 HEX` (all upload commands) refuses the upload if the SHA-256 hash value of the file differs. Without it, the hash value is printed for the record. |
 | Integrity in the repository | ph-diver writes a `.sha256` file next to every artefact and verifies it on read. |
-| Traceable status changes | `ves deprecate` and `ves validity` require `--author`, which is recorded in the status history. |
+| Traceable status changes | `ves deprecate`, `ves undeprecate` and `ves validity` require `--author`, which is recorded in the status history. |
 | Checked status changes | The modified status is checked like an uploaded `.status` file before it is written. |
 | No accidental repository | `--basedir` must exist; configured repositories must be explicitly writable. |
 | Secure transport | Remote repositories require `https://` unless `allow-insecure` is set; secrets come from ph-config (system properties, environment variables, properties files) or the AWS credential chain, never from the repository configuration file. |
@@ -224,7 +225,7 @@ A status whose hash value does not match its content is reported as a warning wh
 
 | Code | Meaning |
 |------|---------|
-| 0 | Success. Also for `ves deprecate` / `ves validity` when the status already had the requested values. |
+| 0 | Success. Also for `ves deprecate` / `ves undeprecate` / `ves validity` when the status already had the requested values. |
 | 1 | An expectation was not met: invalid content, hash value mismatch of the input, artefact or VES not found, no version matches. |
 | 2 | Invalid command line (missing or contradicting options, invalid coordinate, missing file or directory). |
 | 3 | Technical error: I/O, invalid repository configuration, failed write. |

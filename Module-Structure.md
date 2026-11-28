@@ -126,6 +126,7 @@ This module exists as a separate submodule because the VES and VESStatus validat
   - SPDX license ID validation (uniqueness + valid IDs)
   - License name cross-check
   - Eager requirement loading via `VESLoader` (all required artifacts must exist)
+  - Optional `IVESRequirementResolver` (`setRequirementResolver`, default none) for requirements that are not in the repository, e.g. rule sets built into the executing application. The repository has precedence
   - XSD catalog entry resolution
 - `.status` - VES status validation:
   - JAXB unmarshalling via `VESStatus1Marshaller`
@@ -136,9 +137,11 @@ This module exists as a separate submodule because the VES and VESStatus validat
 - `addVES(VesType)` - marshal and upload VES XML
 - `addVESStatus(VesStatusType)` - marshal and upload VESStatus XML
 - `setVESDeprecated(DVRCoordinate, reason, replacement)` - read/update/write status
+- `setVESNotDeprecated(DVRCoordinate)` - revert a deprecation; clears the deprecation reason and the replacement, `UNCHANGED` if the VES is not deprecated
 - `setVESValidityDate(DVRCoordinate, validFrom, validTo)` - read/update/write status
-- The modified status of `setVESDeprecated` / `setVESValidityDate` is checked by the `.status` content validator before it is written; failures throw an `IllegalStateException`
-- `setVESDeprecated` / `setVESValidityDate` require the VES to exist in the repository, so that no status (and no ToC entry) is written for a missing VES
+- The modified status of `setVESDeprecated` / `setVESNotDeprecated` / `setVESValidityDate` is checked by the `.status` content validator before it is written; failures throw an `IllegalStateException`
+- `setVESDeprecated` / `setVESNotDeprecated` / `setVESValidityDate` require the VES to exist in the repository, so that no status (and no ToC entry) is written for a missing VES
+- `setRequirementResolver(IVESRequirementResolver)` - sets the requirement resolver on the `.ves` content validator of the underlying `ScubaUploader`
 - `setAuthor(String)` - the author recorded in the status history (default `ph-scuba-phive`)
 - `setFailOnStatusHashMismatch(boolean)` - refuse to modify a status whose hash value does not match or cannot be verified (default: only warn on a mismatch)
 - UNIX newline normalization via `_getUnifiedMarshaller()` pattern
