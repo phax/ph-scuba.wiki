@@ -65,3 +65,5 @@ The `ph-scuba-phive` module bridges ph-scuba and phive:
 
 - **phive** provides VES/VESStatus domain models, marshallers, and the validation engine.
 - **ph-scuba-phive** registers `IUploadContentValidatorSPI` implementations for `.ves` and `.status` file types, and provides VES lifecycle convenience methods (deprecation, validity dates).
+
+phive has no wiki. The VES format is documented in the annotations of `ves-1.0.xsd` (module `phive-ves-model`) and in the [phive README](https://github.com/phax/phive#readme).
