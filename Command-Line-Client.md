@@ -280,6 +280,6 @@ Notes:
 
   For `aws-s3` repositories pass the AWS variables the same way, e.g. `-e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN -e AWS_REGION`. Avoid `-e NAME=value` in the alias, because that writes the secret into `~/.zshrc`.
 
-The image is built and pushed for `linux/amd64` and `linux/arm64` with `docker/build-all.sh` after `mvn clean install` of the released version.
-
-To test a SNAPSHOT version, run `docker/build-all.sh --snapshot` after `mvn clean install`. It builds the image for the local platform only and loads it into the local Docker with the tag of the SNAPSHOT version, e.g. `phelger/scuba:1.2.0-SNAPSHOT`. Nothing is pushed and the `latest` tag is not touched. Use that tag in the alias to test it.
+The image is built and pushed for `linux/amd64` and `linux/arm64` with `docker/build-all.sh [version]` (without the parameter, the version set in the script is used).
+The `Dockerfile` always downloads the shaded JAR of the build argument `VERSION` (required) from the GitHub release - a local build is never used, so that no local files end up in the image.
+The image contains an AOT cache of JDK 25 (classes loaded and linked ahead of time), created when the image is built by a training run (the content check of an XML Schema of the release) - every run starts considerably faster.
