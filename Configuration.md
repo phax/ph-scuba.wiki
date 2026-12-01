@@ -52,6 +52,11 @@ Reads fall through in order; writes go to all writable storages.
 |---------|---------|-------------|
 | `allowUploadWithUnknownExtension` | `false` | If `false`, uploads with a file extension that has no registered `IUploadContentValidatorSPI` are rejected. If `true`, they are allowed without content validation. |
 | `allowOverwriteExisting` | `false` | If `false`, uploading to a key that already exists throws `RepoKeyAlreadyInUseException`. If `true`, the existing artifact is silently overwritten. |
+| `zipWalkerSettings` | `null` | The limits for checking ZIP archives (`ZipWalkerSettings`: nesting depth, number of entries, total uncompressed size) of this uploader only. `null` uses the global limits of `ZipContentValidator.setSettings` (default: the defaults of `ZipWalkerSettings`). Since 1.2.1. |
+| `skipZipMacOsFolder` | `true` | If `true`, the entries of the folder `__MACOSX/` in the root of a ZIP archive (and of nested archives) are not checked. macOS adds metadata files with the names of the real files there (e.g. `__MACOSX/schema/._main.xsd`), which are no valid XML. Since 1.2.1. |
+| `compileXsd` | `false` | If `true`, XSDs are also compiled, so that e.g. unknown types and broken includes are detected. Includes and imports are only resolved against the other files of the same ZIP archive; any other reference (a single uploaded XSD with an include, an `http(s)` or `file` location, another repository artefact) is an error. Since 1.2.1. |
+
+The settings are passed to the validator instances of the uploader (`UploadContentValidator (IRepoStorageWithToc, ScubaUploaderSettings)`), so different uploaders in the same JVM can use different limits.
 
 Content validators are discovered automatically via Java `ServiceLoader` from all `IUploadContentValidatorSPI` implementations on the classpath. SHA-256 hashing, ToC management, and newline normalization are handled by the underlying ph-diver storage layer.
 

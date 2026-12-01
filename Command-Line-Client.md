@@ -70,6 +70,17 @@ Hash values are always verified when the repository is read.
 
 All commands support `-v`, `-q` (only warnings and errors) and `-h`. Put them after the command name, e.g. `ves latest -q ...` - the root command and `ves` itself only know `-h` and `-V`.
 
+`upload` and `validate` support these options for the content check:
+
+| Option | Default | Purpose |
+|--------|---------|---------|
+| `--zip-max-entries COUNT` | 100,000 | Maximum number of entries of a ZIP archive, including the entries of nested archives |
+| `--zip-max-size BYTES` | 1,073,741,824 (1 GiB) | Maximum total uncompressed size of a ZIP archive, including nested archives |
+| `--zip-max-depth DEPTH` | 10 | Maximum nesting depth of ZIP archives in a ZIP archive (0 = no nested archives) |
+| `--compile-xsd` | off | Also compile XSD files. Includes and imports are only resolved against the other files of the same ZIP archive; any other reference is an error |
+
+The folder `__MACOSX/` that macOS adds to ZIP archives is always skipped.
+
 `upload`, `ves add` and `ves add-status` support `--dry-run`: all checks are performed - the hash value, the content check and the conflict check against the repository - but nothing is written. The exit code is the same as for a real upload.
 
 Each command first prints a headline with the product name and version (e.g. `ph-scuba 1.2.0`) like an info message, i.e. not with `-q`. The `ves latest*` commands print it on the error output. The help output (`--help`, `help <command>`) also starts with this headline.

@@ -41,6 +41,7 @@ The API module defines interfaces and value types with **no implementation depen
 - Generic upload interface (`IScubaUploader`) - abstract contract for uploading artifacts
 - **Content validation SPI** - a Java `ServiceLoader` interface (`IUploadContentValidatorSPI`) that allows modules to register content validators for specific file extensions
 - **Content validator registry** (`IUploadContentValidatorRegistry`) - dispatch interface for validating content with context path support, enabling recursive/nested validation (e.g., ZIP entries)
+- **Container context** (`IUploadContainerContext`, since 1.2.1) - gives a validator access to the other entries of the container (ZIP archive) of the validated content, e.g. to resolve XSD includes
 
 **Content Validation SPI:**
 
@@ -57,6 +58,9 @@ public interface IUploadContentValidatorSPI
   // Validate the content of a file with the given extension
   // Returns true if the content is valid for this file type
   boolean isValidContent (String sFileExt, InputStream aIS, ErrorList aErrorList) throws IOException;
+
+  // Same, for content inside a container (e.g. a ZIP entry). The default ignores the container.
+  default boolean isValidContent (String sFileExt, InputStream aIS, IUploadContainerContext aContainer, ErrorList aErrorList) throws IOException;
 }
 ```
 
@@ -100,10 +104,10 @@ The core module provides the **main business logic** and default implementation 
 - Duplicate detection (reject if key already exists, throws `ScubaException`)
 
 **Built-in content validators** (registered via SPI from this module):
-- `.xsd` - XML Schema: XML well-formedness + root element `schema` in `http://www.w3.org/2001/XMLSchema` namespace; like phive, a DOCTYPE with an internal subset is allowed (e.g. the xmldsig XSD of UBL 2.1), but external DTDs and external entities are never loaded
+- `.xsd` - XML Schema: XML well-formedness + root element `schema` in `http://www.w3.org/2001/XMLSchema` namespace; like phive, a DOCTYPE with an internal subset is allowed (e.g. the xmldsig XSD of UBL 2.1), but external DTDs and external entities are never loaded; optionally (`ScubaUploaderSettings.setCompileXsd`) the XSD is compiled, resolving includes and imports against the other files of the same ZIP archive only
 - `.sch` - Schematron: XML well-formedness and Schematron structure check; `sch:include` is not resolved, so included files are not checked
 - `.xslt`, `.xsl` - XSLT: XML well-formedness + root element `stylesheet` or `transform` in `http://www.w3.org/1999/XSL/Transform` namespace
-- `.zip` - ZIP: ZIP header check, entry integrity verification + **recursive content validation** of entries via `IUploadContentValidatorRegistry`; the archive is walked with `ZipWalker` from ph-commons (`com.helger.io.zip`), which handles nested ZIP archives itself and applies the limits of `ZipWalkerSettings` for the nesting depth, the number of entries and the total uncompressed size (changeable with `ZipContentValidator.setSettings`)
+- `.zip` - ZIP: ZIP header check, entry integrity verification + **recursive content validation** of entries via `IUploadContentValidatorRegistry`; the archive is walked with `ZipWalker` from ph-commons (`com.helger.io.zip`), which handles nested ZIP archives itself and applies the limits of `ZipWalkerSettings` for the nesting depth, the number of entries and the total uncompressed size (changeable per uploader with `ScubaUploaderSettings.setZipWalkerSettings` or globally with `ZipContentValidator.setSettings`); the folder `__MACOSX/` in the root of an archive is skipped by default (`setSkipZipMacOsFolder`)
 
 These are the generic validators from `CentralUploadValidator` that have **no phive dependency**.
 
@@ -123,7 +127,7 @@ This module exists as a separate submodule because the VES and VESStatus validat
 **Content validators** (registered via SPI):
 - `.ves` - VES definition validation:
   - JAXB unmarshalling via `VES1Marshaller`
-  - SPDX license ID validation (uniqueness + valid IDs)
+  - SPDX license ID validation (uniqueness + valid IDs); `SPDXHelper.getAllSpdxEntries ()` lists all licenses of the contained SPDX list (ID and name, sorted by ID), e.g. for a selection in a UI
   - License name cross-check
   - Eager requirement loading via `VESLoader` (all required artifacts must exist)
   - Optional `IVESRequirementResolver` (`setRequirementResolver`, default none) for requirements that are not in the repository, e.g. rule sets built into the executing application. The repository has precedence
