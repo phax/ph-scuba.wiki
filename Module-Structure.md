@@ -42,6 +42,7 @@ The API module defines interfaces and value types with **no implementation depen
 - **Content validation SPI** - a Java `ServiceLoader` interface (`IUploadContentValidatorSPI`) that allows modules to register content validators for specific file extensions
 - **Content validator registry** (`IUploadContentValidatorRegistry`) - dispatch interface for validating content with context path support, enabling recursive/nested validation (e.g., ZIP entries)
 - **Container context** (`IUploadContainerContext`, since 2.0.0) - gives a validator access to the other entries of the container (ZIP archive) of the validated content, e.g. to resolve XSD includes
+- **Init context** (`IUploadContentValidatorInitContext`, since 2.0.0) - passed once to each validator after loading: the repository storage, the registry and the `ScubaUploaderSettings` (also part of the API module since 2.0.0)
 
 **Content Validation SPI:**
 
@@ -55,12 +56,13 @@ public interface IUploadContentValidatorSPI
   // e.g. ".xsd", ".sch", ".xslt", ".zip", ".ves", ".status"
   ICommonsSet <String> getSupportedFileExtensions ();
 
-  // Validate the content of a file with the given extension
-  // Returns true if the content is valid for this file type
-  boolean isValidContent (String sFileExt, InputStream aIS, ErrorList aErrorList) throws IOException;
+  // Called once after loading: repository storage, registry and settings
+  default void init (IUploadContentValidatorInitContext aContext);
 
-  // Same, for content inside a container (e.g. a ZIP entry). The default ignores the container.
-  default boolean isValidContent (String sFileExt, InputStream aIS, IUploadContainerContext aContainer, ErrorList aErrorList) throws IOException;
+  // Validate the content of a file with the given extension
+  // The container is null at top level, otherwise e.g. the ZIP archive of the entry
+  // Returns true if the content is valid for this file type
+  boolean isValidContent (String sFileExt, InputStream aIS, IUploadContainerContext aContainer, ErrorList aErrorList) throws IOException;
 }
 ```
 
@@ -104,6 +106,9 @@ The core module provides the **main business logic** and default implementation 
 - Duplicate detection (reject if key already exists, throws `ScubaException`)
 
 **Built-in content validators** (registered via SPI from this module):
+
+All of them except `.zip` refuse content larger than `ScubaUploaderSettings.getMaxContentBytes` (default 20 MiB, since 2.0.0), using `ContentLimitHelper` from `ph-scuba-api`, which custom validators can use as well. `.xsd` and `.xslt` are parsed with SAX, so no DOM is built.
+
 - `.xsd` - XML Schema: XML well-formedness + root element `schema` in `http://www.w3.org/2001/XMLSchema` namespace; like phive, a DOCTYPE with an internal subset is allowed (e.g. the xmldsig XSD of UBL 2.1), but external DTDs and external entities are never loaded; optionally (`ScubaUploaderSettings.setCompileXsd`) the XSD is compiled, resolving includes and imports against the other files of the same ZIP archive only
 - `.sch` - Schematron: XML well-formedness and Schematron structure check; `sch:include` is not resolved, so included files are not checked
 - `.xslt`, `.xsl` - XSLT: XML well-formedness + root element `stylesheet` or `transform` in `http://www.w3.org/1999/XSL/Transform` namespace
@@ -114,7 +119,7 @@ These are the generic validators from `CentralUploadValidator` that have **no ph
 **Dependencies:**
 - `ph-scuba-api`
 - `ph-diver-repo` - for `IRepoStorage`, `RepoStorageKeyOfArtefact`, ToC support
-- `ph-xml` - for `DOMReader`, `XMLHelper` (XML well-formedness checks)
+- `ph-xml` - for `SAXReader` and `MicroReader` (XML well-formedness checks)
 
 ---
 
@@ -127,7 +132,7 @@ This module exists as a separate submodule because the VES and VESStatus validat
 **Content validators** (registered via SPI):
 - `.ves` - VES definition validation:
   - JAXB unmarshalling via `VES1Marshaller`
-  - SPDX license ID validation (uniqueness + valid IDs); `SPDXHelper.getAllSpdxEntries ()` lists all licenses of the contained SPDX list (ID and name, sorted by ID), e.g. for a selection in a UI
+  - SPDX license ID validation (uniqueness + valid IDs); `SpdxHelper.getAllSpdxEntries ()` lists all licenses of the contained SPDX list (ID and name, sorted by ID), e.g. for a selection in a UI
   - License name cross-check
   - Eager requirement loading via `VESLoader` (all required artifacts must exist)
   - Optional `IVESRequirementResolver` (`setRequirementResolver`, default none) for requirements that are not in the repository, e.g. rule sets built into the executing application. The repository has precedence
@@ -139,15 +144,17 @@ This module exists as a separate submodule because the VES and VESStatus validat
 
 **VES upload convenience** (ported from `CentralUploader`):
 - `addVES(VesType)` - marshal and upload VES XML
-- `addVESStatus(VesStatusType)` - marshal and upload VESStatus XML
+- `addVESStatus(VesStatusType)` - marshal and upload VESStatus XML; the VES must exist, and an existing status is only replaced if overwriting is enabled, the existing status passes the hash check and the new history starts with the unchanged existing history (`HISTORY_MODIFIED` otherwise, since 2.0.0)
+- `checkVESStatusUpload(VesStatusType)` - the same checks without writing, e.g. for a dry run (since 2.0.0)
 - `setVESDeprecated(DVRCoordinate, reason, replacement)` - read/update/write status
 - `setVESNotDeprecated(DVRCoordinate)` - revert a deprecation; clears the deprecation reason and the replacement, `UNCHANGED` if the VES is not deprecated
 - `setVESValidityDate(DVRCoordinate, validFrom, validTo)` - read/update/write status
-- The modified status of `setVESDeprecated` / `setVESNotDeprecated` / `setVESValidityDate` is checked by the `.status` content validator before it is written; failures throw an `IllegalStateException`
+- The modified status of `setVESDeprecated` / `setVESNotDeprecated` / `setVESValidityDate` is checked by the `.status` content validator before it is written
+- All five methods return an `EPhiveUploadResult` (since 2.0.0): `CHANGED` / `UNCHANGED` on success, otherwise the reason (`VES_NOT_FOUND`, `STATUS_HASH_MISMATCH`, `STATUS_UNREADABLE`, `INVALID_VALIDITY_DATES`, `SERIALIZATION_FAILED`, `INVALID_CONTENT`, `ALREADY_EXISTS`, `WRITE_FAILED`); the details are logged. Only `IOException` is thrown, and `IllegalArgumentException` for invalid arguments
 - `setVESDeprecated` / `setVESNotDeprecated` / `setVESValidityDate` require the VES to exist in the repository, so that no status (and no ToC entry) is written for a missing VES
 - `setRequirementResolver(IVESRequirementResolver)` - sets the requirement resolver on the `.ves` content validator of the underlying `ScubaUploader`
 - `setAuthor(String)` - the author recorded in the status history (default `ph-scuba-phive`)
-- `setFailOnStatusHashMismatch(boolean)` - refuse to modify a status whose hash value does not match or cannot be verified (default: only warn on a mismatch)
+- `setFailOnStatusHashMismatch(boolean)` - refuse to modify a status whose hash value does not match or cannot be verified (default since 2.0.0: refuse; before: only warn on a mismatch)
 - UNIX newline normalization via `_getUnifiedMarshaller()` pattern
 
 **Dependencies:**

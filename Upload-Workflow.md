@@ -38,7 +38,7 @@ The core module (`ph-scuba-core`) loads all `IUploadContentValidatorSPI` impleme
 | `.xsd` | `XsdContentValidator` | ph-scuba-core | XML well-formedness, root element `schema` in W3C XSD namespace; a DOCTYPE with an internal subset is allowed like in phive, nothing external is loaded. Optionally (`compileXsd`) the XSD is compiled, with includes and imports resolved against the other files of the same ZIP archive only |
 | `.sch` | `SchContentValidator` | ph-scuba-core | XML well-formedness, valid Schematron structure (e.g. patterns present, `test` attribute of asserts). `sch:include` is not resolved: the included files are not checked (warning) and the patterns may all come from them |
 | `.xslt`, `.xsl` | `XsltContentValidator` | ph-scuba-core | XML well-formedness, root element `stylesheet` or `transform` in XSL Transform namespace |
-| `.zip` | `ZipContentValidator` | ph-scuba-core | ZIP header, ZIP entry integrity + recursive content validation of entries, limits for nesting depth (10), entry count (100,000) and total uncompressed size (1 GiB), changeable per uploader (`ScubaUploaderSettings.setZipWalkerSettings`) or globally (`ZipContentValidator.setSettings`); the folder `__MACOSX/` in the root of an archive is skipped by default |
+| `.zip` | `ZipContentValidator` | ph-scuba-core | ZIP header, ZIP entry integrity + recursive content validation of entries, limits for nesting depth (10), entry count (100,000) and total uncompressed size (100 MiB since 2.0.0, before 1 GiB), changeable per uploader (`ScubaUploaderSettings.setZipWalkerSettings`) or globally (`ZipContentValidator.setSettings`); the folder `__MACOSX/` in the root of an archive is skipped by default |
 | `.ves` | `VesContentValidator` | ph-scuba-phive | JAXB unmarshalling, SPDX license validation, requirement resolution, XSD catalog checks |
 | `.status` | `VesStatusContentValidator` | ph-scuba-phive | JAXB unmarshalling, deprecation consistency, replacement VESID existence |
 
@@ -52,7 +52,9 @@ Validation is handled by `UploadContentValidator` (implements `IUploadContentVal
 - Inside a ZIP: errors are prefixed with the entry path (e.g., `"zip:schemas/my-schema.xsd: The root element name for XSD must be 'schema'"`)
 - A ZIP inside a ZIP is walked as well, with the paths separated by `/` (e.g., `"zip:inner.zip/schemas/my-schema.xsd: ..."`), up to the configured nesting depth
 
-Validators that need recursive dispatch (like `ZipContentValidator`) receive the `IUploadContentValidatorRegistry` via the `initContentValidatorRegistry()` SPI callback and use it to validate nested entries.
+Validators that need recursive dispatch (like `ZipContentValidator`) take the `IUploadContentValidatorRegistry` from the `IUploadContentValidatorInitContext` passed to the SPI method `init` and use it to validate nested entries.
+
+The paths of all entries must be unique (since 2.0.0): a duplicate entry, or an entry whose path collides with an entry of a nested archive (e.g. `a.zip/b.xsd` next to a nested `a.zip` that contains `b.xsd`), is refused, as every reference to an entry must be unambiguous.
 
 Each ZIP entry is validated with an `IUploadContainerContext` (since 2.0.0), which gives the validator the path of the entry and access to the other entries of the same (nested) archive.
 The compiling XSD validator uses it to resolve relative `schemaLocation` values; a reference never leaves the archive of the entry.
@@ -109,7 +111,8 @@ This ensures consistent SHA-256 hashes across platforms, since the hash is compu
 
 ## Error Handling
 
-Upload methods (`addResource`, `uploadResource`, `addVES`, `addVESStatus`) declare both `IOException` and `ScubaException`. `ScubaException` is a checked exception; `RepoKeyAlreadyInUseException` extends it.
+Upload methods (`addResource`, `uploadResource`) declare both `IOException` and `ScubaException`. `ScubaException` is a checked exception; `RepoKeyAlreadyInUseException` extends it.
+The methods of `PhiveUploader` (`addVES`, `addVESStatus` and the status changes) return an `EPhiveUploadResult` instead (since 2.0.0), e.g. `INVALID_CONTENT` or `ALREADY_EXISTS`, and only throw `IOException`.
 
 Uploads can fail at multiple stages:
 

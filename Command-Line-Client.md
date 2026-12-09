@@ -59,10 +59,10 @@ Hash values are always verified when the repository is read.
 | `exists COORDINATE EXTENSION` | Check if an artefact exists. |
 | `versions GROUP:ARTIFACT` | Print the coordinates of all versions of an artefact from the ToC of the repository, one per line in ascending order. Works for any artefact, not only VES. |
 | `ves add FILE` | Check a VES file and upload it. The coordinate is taken from the file. |
-| `ves add-status FILE` | Check a VES status file and upload it. The coordinate is taken from the file. To change an existing status use `ves deprecate`, `ves undeprecate` or `ves validity`. |
-| `ves deprecate VESID --author NAME [--reason TEXT] [--replacement VESID]` | Mark an existing VES as deprecated. The VES and the replacement must exist in the repository. |
-| `ves undeprecate VESID --author NAME` | Revert the deprecation of an existing VES. The deprecation reason and the replacement are removed. |
-| `ves validity VESID --author NAME [--from DATETIME] [--to DATETIME]` | Set the validity dates of an existing VES. If only one date is given, the other one is taken from the existing status, and the resulting "from" must not be after the resulting "to". |
+| `ves add-status FILE` | Check a VES status file and upload it. The coordinate is taken from the file, and the VES must exist. To change an existing status use `ves deprecate`, `ves undeprecate` or `ves validity`. With `--overwrite`, an existing status is only replaced if it passes the hash check and the new history starts with the unchanged existing history - history items may only be added (since 2.0.0). |
+| `ves deprecate VESID --author NAME [--reason TEXT] [--replacement VESID] [--ignore-status-hash]` | Mark an existing VES as deprecated. The VES and the replacement must exist in the repository. |
+| `ves undeprecate VESID --author NAME [--ignore-status-hash]` | Revert the deprecation of an existing VES. The deprecation reason and the replacement are removed. |
+| `ves validity VESID --author NAME [--from DATETIME] [--to DATETIME] [--ignore-status-hash]` | Set the validity dates of an existing VES. If only one date is given, the other one is taken from the existing status, and the resulting "from" must not be after the resulting "to". |
 | `generate-completion` | Print a bash/zsh completion script, e.g. `source <(java -jar ph-scuba-cli.jar generate-completion)`. |
 | `ves latest GROUP:ARTIFACT` | Print the VESID of the latest version (including snapshots). |
 | `ves latest-release GROUP:ARTIFACT` | Print the VESID of the latest release version (excluding snapshots). |
@@ -75,13 +75,14 @@ All commands support `-v`, `-q` (only warnings and errors) and `-h`. Put them af
 | Option | Default | Purpose |
 |--------|---------|---------|
 | `--zip-max-entries COUNT` | 100,000 | Maximum number of entries of a ZIP archive, including the entries of nested archives |
-| `--zip-max-size BYTES` | 1,073,741,824 (1 GiB) | Maximum total uncompressed size of a ZIP archive, including nested archives |
+| `--zip-max-size BYTES` | 104,857,600 (100 MiB) | Maximum total uncompressed size of a ZIP archive, including nested archives |
 | `--zip-max-depth DEPTH` | 10 | Maximum nesting depth of ZIP archives in a ZIP archive (0 = no nested archives) |
 | `--compile-xsd` | off | Also compile XSD files. Includes and imports are only resolved against the other files of the same ZIP archive; any other reference is an error |
+| `--max-content-size BYTES` | 20,971,520 (20 MiB) | Maximum size of a single file or ZIP archive entry that is checked (e.g. an XSD); ZIP archives as a whole are limited by `--zip-max-size` (since 2.0.0) |
 
 The folder `__MACOSX/` that macOS adds to ZIP archives is always skipped.
 
-`upload`, `ves add` and `ves add-status` support `--dry-run`: all checks are performed - the hash value, the content check and the conflict check against the repository - but nothing is written. The exit code is the same as for a real upload.
+`upload`, `ves add` and `ves add-status` support `--dry-run`: all checks are performed - the hash value, the content check, the conflict check against the repository and for `ves add-status` the history check - but nothing is written. The exit code is the same as for a real upload.
 
 Each command first prints a headline with the product name and version (e.g. `ph-scuba 1.2.0`) like an info message, i.e. not with `-q`. The `ves latest*` commands print it on the error output. The help output (`--help`, `help <command>`) also starts with this headline.
 
@@ -229,8 +230,8 @@ ph-scuba 1.2.0
 | No accidental repository | `--basedir` must exist; configured repositories must be explicitly writable. |
 | Secure transport | Remote repositories require `https://` unless `allow-insecure` is set; secrets come from ph-config (system properties, environment variables, properties files) or the AWS credential chain, never from the repository configuration file. |
 
-A status whose hash value does not match its content is reported as a warning when it is modified.
-`PhiveUploader.setFailOnStatusHashMismatch (true)` turns this into an error, and then also refuses a status whose hash value cannot be verified (e.g. because the `.sha256` file is missing); the command line client does not enable it yet.
+Since 2.0.0, a status whose hash value does not match its content, or cannot be verified (e.g. because the `.sha256` file is missing), is refused when it is modified, as it may have been tampered with (exit code 1).
+`ves deprecate`, `ves undeprecate` and `ves validity` accept `--ignore-status-hash` to change such a status anyway - only use it for a repository you know to be correct. In the API, `PhiveUploader.setFailOnStatusHashMismatch (false)` does the same.
 
 ## Exit Codes
 
