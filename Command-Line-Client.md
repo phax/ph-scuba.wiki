@@ -84,7 +84,7 @@ The folder `__MACOSX/` that macOS adds to ZIP archives is always skipped.
 
 `upload`, `ves add` and `ves add-status` support `--dry-run`: all checks are performed - the hash value, the content check, the conflict check against the repository and for `ves add-status` the history check - but nothing is written. The exit code is the same as for a real upload.
 
-Each command first prints a headline with the product name and version (e.g. `ph-scuba 1.2.0`) like an info message, i.e. not with `-q`. The `ves latest*` commands print it on the error output. The help output (`--help`, `help <command>`) also starts with this headline.
+Each command first prints a headline with the product name and version (e.g. `ph-scuba 2.0.0`) like an info message, i.e. not with `-q`. The `ves latest*` commands print it on the error output. The help output (`--help`, `help <command>`) also starts with this headline.
 
 With `-v` (`--verbose`) the client also prints the info messages of the libraries on the error output - e.g. which content check runs, which items are written to the repository and when the ToC is updated - as well as the stack trace of a technical error. Without it, only warnings and errors of the libraries are shown. An explicit `-Dorg.slf4j.simpleLogger.defaultLogLevel=...` (e.g. `debug`) on the `java` command line takes precedence.
 The HTTP headers and wire data of Apache HttpClient are never logged, not even with `debug`, because they contain the credentials of HTTP repositories (the `Authorization` header). Do not lower the level of the loggers `org.apache.hc.client5.http.headers` and `org.apache.hc.client5.http.wire` in a CI pipeline, because the log would then contain the password.
@@ -133,13 +133,13 @@ Check the schema, then upload it with the hash value that was reviewed:
 
 ```zsh
 $ scuba validate --config repoconfig.xml --repo local schema.xsd
-ph-scuba 1.2.0
+ph-scuba 2.0.0
 The file 'schema.xsd' is valid
 
 $ scuba upload --config repoconfig.xml --repo local \
     --expected-sha256 ba8fd1ad1197482064cd42ce3fa27bb44974edfc7e47aa0fb226245b3b5220d2 \
     com.example:schema:1.0.0 schema.xsd
-ph-scuba 1.2.0
+ph-scuba 2.0.0
 The SHA-256 hash value of 'schema.xsd' matches the expected value ba8fd1ad1197482064cd42ce3fa27bb44974edfc7e47aa0fb226245b3b5220d2
 Uploaded 'schema.xsd' as 'com.example:schema:1' with file extension '.xsd' to repository 'local'
 ```
@@ -150,12 +150,12 @@ Upload the VES that uses the schema - the coordinate is taken from the file - an
 
 ```zsh
 $ scuba ves add --config repoconfig.xml --repo local my-ves-1.0.0.ves
-ph-scuba 1.2.0
+ph-scuba 2.0.0
 The SHA-256 hash value of 'my-ves-1.0.0.ves' is 58db90eafae4555b10cb53d283a94806a18f8cfc2c69edcbd0e145e67e4211ce
 Uploaded 'my-ves-1.0.0.ves' as VES 'com.example:my-ves:1' to repository 'local'
 
 $ scuba ves latest-release --config repoconfig.xml --repo local com.example:my-ves
-ph-scuba 1.2.0
+ph-scuba 2.0.0
 com.example:my-ves:1
 ```
 
@@ -164,15 +164,15 @@ Make the VES valid only from 2027 on, and check which version is active now and 
 ```zsh
 $ scuba ves validity --config repoconfig.xml --repo local --author "Jane Doe" \
     --from 2027-01-01T00:00:00Z com.example:my-ves:1.0.0
-ph-scuba 1.2.0
+ph-scuba 2.0.0
 The VES 'com.example:my-ves:1' was updated with the provided validity dates
 
 $ scuba ves latest-active --config repoconfig.xml --repo local com.example:my-ves
-ph-scuba 1.2.0
+ph-scuba 2.0.0
 [error] No version of 'com.example:my-ves' matches 'latest-active'
 
 $ scuba ves latest-active --config repoconfig.xml --repo local --at 2027-06-01T00:00:00Z com.example:my-ves
-ph-scuba 1.2.0
+ph-scuba 2.0.0
 com.example:my-ves:1
 ```
 
@@ -180,7 +180,7 @@ A second upload of the same coordinate is refused with exit code 4:
 
 ```zsh
 $ scuba upload --config repoconfig.xml --repo local com.example:schema:1.0.0 schema.xsd
-ph-scuba 1.2.0
+ph-scuba 2.0.0
 The SHA-256 hash value of 'schema.xsd' is ba8fd1ad1197482064cd42ce3fa27bb44974edfc7e47aa0fb226245b3b5220d2
 [error] The artefact 'com.example:schema:1' with file extension '.xsd' already exists in the repository - use --overwrite to replace it
 ```
@@ -212,7 +212,7 @@ With the Docker alias, the variable must also be passed into the container (`-e 
 
 ```zsh
 $ scuba exists --config repoconfig.xml --repo central com.example:schema:1.0.0 xsd
-ph-scuba 1.2.0
+ph-scuba 2.0.0
 [error] in [central] The configuration key 'diver.repo.password' referenced by the property 'password-key' of repository 'central' has no value
 [error] IllegalStateException: Failed to create the repository 'central' - see the messages above
 ```
@@ -259,8 +259,8 @@ With `--user` there is no home directory in the container, so the AWS SDK cannot
 To call the Docker image like a locally installed command, add an alias to your `~/.zshrc`:
 
 ```zsh
-# ph-scuba command line client via Docker (replace 1.2.0 with the version you want)
-alias scuba='docker run --rm -v "$PWD:/data" --user "$(id -u):$(id -g)" phelger/scuba:1.2.0'
+# ph-scuba command line client via Docker (replace 2.0.0 with the version you want)
+alias scuba='docker run --rm -v "$PWD:/data" --user "$(id -u):$(id -g)" phelger/scuba:2.0.0'
 ```
 
 You may consider adding `export DOCKER_CLI_HINTS=false` to disable hints on the commandline after the commands.
@@ -279,15 +279,15 @@ Notes:
 * Optionally, mount the current directory under its own path instead of `/data`. Then absolute host paths below the current directory work as well (e.g. a path pasted from the file manager), and relative paths still work:
 
   ```zsh
-  alias scuba='docker run --rm -v "$PWD:$PWD" -w "$PWD" --user "$(id -u):$(id -g)" phelger/scuba:1.2.0'
+  alias scuba='docker run --rm -v "$PWD:$PWD" -w "$PWD" --user "$(id -u):$(id -g)" phelger/scuba:2.0.0'
   ```
 
   Paths outside the current directory are still not visible. A call with such a path fails with "The file '...' does not exist" (exit code 2).
-* Pin the image version (`phelger/scuba:1.2.0`) instead of using `latest`, so that an upload always runs with the client version you checked. Update the alias deliberately when a new version is released.
+* Pin the image version (`phelger/scuba:2.0.0`) instead of using `latest`, so that an upload always runs with the client version you checked. Update the alias deliberately when a new version is released.
 * Secrets for remote repositories are not available in the container by default. Pass the environment variables through with `-e NAME` (without a value, Docker takes the value from your shell), e.g. for an HTTP repository with `password-key` set to `diver.repo.password`:
 
   ```zsh
-  alias scuba='docker run --rm -v "$PWD:/data" --user "$(id -u):$(id -g)" -e DIVER_REPO_PASSWORD phelger/scuba:1.2.0'
+  alias scuba='docker run --rm -v "$PWD:/data" --user "$(id -u):$(id -g)" -e DIVER_REPO_PASSWORD phelger/scuba:2.0.0'
   ```
 
   For `aws-s3` repositories pass the AWS variables the same way, e.g. `-e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN -e AWS_REGION`. Avoid `-e NAME=value` in the alias, because that writes the secret into `~/.zshrc`.
