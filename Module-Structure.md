@@ -41,7 +41,7 @@ The API module defines interfaces and value types with **no implementation depen
 - Generic upload interface (`IScubaUploader`) - abstract contract for uploading artifacts
 - **Content validation SPI** - a Java `ServiceLoader` interface (`IUploadContentValidatorSPI`) that allows modules to register content validators for specific file extensions
 - **Content validator registry** (`IUploadContentValidatorRegistry`) - dispatch interface for validating content with context path support, enabling recursive/nested validation (e.g., ZIP entries)
-- **Container context** (`IUploadContainerContext`, since 1.2.1) - gives a validator access to the other entries of the container (ZIP archive) of the validated content, e.g. to resolve XSD includes
+- **Container context** (`IUploadContainerContext`, since 2.0.0) - gives a validator access to the other entries of the container (ZIP archive) of the validated content, e.g. to resolve XSD includes
 
 **Content Validation SPI:**
 

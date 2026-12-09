@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **Java 17+** (consistent with phoss-ap and current ph-* ecosystem)
+- **Java 21+** (since 2.0.0; consistent with phive 13 and ph-schematron 11)
 - **Apache Maven 3.9+**
 - **Git**
 

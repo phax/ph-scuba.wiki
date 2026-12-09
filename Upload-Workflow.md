@@ -54,7 +54,7 @@ Validation is handled by `UploadContentValidator` (implements `IUploadContentVal
 
 Validators that need recursive dispatch (like `ZipContentValidator`) receive the `IUploadContentValidatorRegistry` via the `initContentValidatorRegistry()` SPI callback and use it to validate nested entries.
 
-Each ZIP entry is validated with an `IUploadContainerContext` (since 1.2.1), which gives the validator the path of the entry and access to the other entries of the same (nested) archive.
+Each ZIP entry is validated with an `IUploadContainerContext` (since 2.0.0), which gives the validator the path of the entry and access to the other entries of the same (nested) archive.
 The compiling XSD validator uses it to resolve relative `schemaLocation` values; a reference never leaves the archive of the entry.
 The other entries are only read when a validator requests one (a second walk over the archive with the same limits).
 
